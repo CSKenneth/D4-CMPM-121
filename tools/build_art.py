@@ -104,6 +104,7 @@ def make_materials():
         "s": pbr_material("Stone", "#9e9883", roughness=0.85),
         "t": pbr_material("Moss", "#6f8558", roughness=0.9),
         "w": pbr_material("Brick", "#6b4d3d", roughness=0.9),
+        "i": pbr_material("Orb", "#ffffff", roughness=0.3),
         "p": pbr_material("Fruit", "#7b2ff7", roughness=0.4, emission="#7b2ff7", strength=0.6),
         "l": pbr_material("FruitSwirl", "#c9a8ff", roughness=0.4),
 
@@ -112,8 +113,8 @@ def make_materials():
         "r": pbr_material("Red", "#d62828", roughness=0.6),
         "d": pbr_material("Dark", "#25201f", roughness=0.9),
         "b": pbr_material("Blue", "#2a5db0", roughness=0.7),
-        "m": pbr_material("Deck", "#a9784f", roughness=0.9),
-        "n": pbr_material("DeckDark", "#8c5f3b", roughness=0.9),
+        "m": pbr_material("Deck", "#1ca5c7", roughness=0.9),
+        "n": pbr_material("DeckDark", "#147891", roughness=0.9),
         "c": pbr_material("Crate", "#7a4a28", roughness=0.9),
         "g": pbr_material("CrateTrim", "#4b2e1a", roughness=0.9),
     })
@@ -230,6 +231,32 @@ def build_food(bm):
         ...p
         """])
     
+def build_powerup(bm):
+    """A small gold-trimmed orb on a pedestal. White, because the game tints it per
+    powerup (see Powerup.color)."""
+    voxels(bm, ["""
+        ....
+        .ss.
+        .ss.
+        ....
+        """, """
+        ....
+        .ii.
+        .ii.
+        ....
+        """, """
+        .ii.
+        iiii
+        iiii
+        .ii.
+        """, """
+        ....
+        .ii.
+        .ii.
+        ....
+        """])
+
+
 def build_floor(bm):
     voxels(bm, ["""
         mmmn
@@ -264,6 +291,7 @@ PIECES = {  # the dragon kit; the game finds each mesh by these names
     "turn": build_turn,
     "tail": build_tail,
     "food": build_food,
+    "powerup": build_powerup,
 }
 TILES = {  # one entry per kind in core/board.gd's TILES; a new kind is one builder and one line
     "floor": build_floor,

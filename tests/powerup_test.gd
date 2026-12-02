@@ -1,0 +1,139 @@
+extends "res://tests/test_case.gd"
+
+
+## A powerup defined here, not in core/: if Session can use it after one registration
+## and no other change, the open/closed promise holds.
+class Freeze:
+	extends Powerup
+
+	func _init() -> void:
+		id = "freeze"
+		duration = 5
+
+	func apply(modifiers: Modifiers) -> void:
+		modifiers.tick_scale *= 4.0
+
+
+func _session_with(powerup: Powerup, grid := Vector2i(30, 30)) -> Session:
+	var session := Session.new(grid)
+	session.start()
+	session.pickup = powerup
+	session.pickup_cell = session.dragon.body[0] + Vector2i.RIGHT
+	return session
+
+
+func _eat_one(session: Session) -> void:
+	session.food = session.dragon.body[0] + Vector2i.RIGHT
+	session.tick()
+
+
+func test_gear_second_ticks_faster_and_doubles_score() -> void:
+	var session := _session_with(GearSecond.new())
+	assert_almost_eq(session.tick_scale(), 1.0)
+	session.tick()  # the head lands on the pickup
+	assert_true(session.is_active("gear_second"))
+	assert_almost_eq(session.tick_scale(), 0.5)
+	_eat_one(session)
+	assert_eq(session.score, 2)
+
+
+func test_rubber_body_survives_a_bite_that_normally_ends_the_run() -> void:
+	var session := _session_with(RubberBody.new())
+	session.tick()
+	session.dragon.body.assign(
+		[Vector2i(5, 5), Vector2i(5, 6), Vector2i(6, 6), Vector2i(6, 5), Vector2i(6, 4)]
+	)
+	session.dragon.heading = Vector2i.RIGHT
+	session.tick()  # the head enters (6, 5), which the body holds
+	assert_true(not session.over)
+
+
+func test_without_rubber_body_the_same_bite_ends_the_run() -> void:
+	# The control for the test above: proves that test could fail.
+	var session := Session.new(Vector2i(30, 30))
+	session.start()
+	session.dragon.body.assign(
+		[Vector2i(5, 5), Vector2i(5, 6), Vector2i(6, 6), Vector2i(6, 5), Vector2i(6, 4)]
+	)
+	session.tick()
+	assert_true(session.over)
+
+
+func test_a_powerup_runs_out_after_its_duration() -> void:
+	var session := _session_with(GearSecond.new(), Vector2i(200, 20))  # room to run
+	session.tick()
+	assert_true(session.is_active("gear_second"))
+	var expired := []
+	session.powerup_expired.connect(func(p): expired.append(p.id))
+	for i in GearSecond.new().duration:
+		session.food = Vector2i(1, 1)
+		session.tick()
+	assert_true(not session.is_active("gear_second"))
+	assert_eq(expired, ["gear_second"])
+
+
+func test_taking_a_powerup_again_refreshes_instead_of_stacking() -> void:
+	var session := _session_with(GearSecond.new())
+	session.tick()
+	for i in 10:
+		session.tick()
+	session.pickup = GearSecond.new()
+	session.pickup_cell = session.dragon.body[0] + Vector2i.RIGHT
+	session.tick()
+	assert_eq(session.active.size(), 1)
+	assert_eq(session.active[0].left, GearSecond.new().duration)
+
+
+func test_a_powerup_appears_after_every_third_fruit_and_never_on_the_dragon() -> void:
+	var session := Session.new(Vector2i(30, 30))
+	session.start()
+	for i in Session.POWERUP_EVERY - 1:
+		_eat_one(session)
+	assert_true(session.pickup == null)
+	_eat_one(session)
+	assert_true(session.pickup != null)
+	assert_true(not session.dragon.body.has(session.pickup_cell))
+	assert_true(session.pickup_cell != session.food)
+	assert_true(not session.board.is_solid(session.pickup_cell))
+
+
+func test_collecting_emits_a_signal_and_clears_the_pickup() -> void:
+	var session := _session_with(RubberBody.new())
+	var got := []
+	session.powerup_collected.connect(func(p): got.append(p.id))
+	session.tick()
+	assert_eq(got, ["rubber_body"])
+	assert_true(session.pickup == null)
+
+
+func test_a_fourth_powerup_needs_only_registration() -> void:
+	var session := Session.new(Vector2i(30, 30))
+	session.catalog = [Freeze]
+	session.start()
+	for i in Session.POWERUP_EVERY:
+		_eat_one(session)
+	assert_eq(session.pickup.id, "freeze")
+	session.pickup_cell = session.dragon.body[0] + Vector2i.RIGHT
+	session.tick()
+	assert_almost_eq(session.tick_scale(), 4.0)
+
+
+func test_every_registered_powerup_has_an_id_a_title_and_a_duration() -> void:
+	var ids := {}
+	for script in Powerups.all():
+		var powerup: Powerup = script.new()
+		assert_true(powerup.id != "powerup" and powerup.title != "Powerup")
+		assert_true(powerup.duration > 0)
+		assert_true(not ids.has(powerup.id))
+		ids[powerup.id] = true
+
+
+func test_same_seed_same_powerups() -> void:
+	var picks := []
+	for run in 2:
+		var session := Session.new(Vector2i(30, 30), 7)
+		session.start()
+		for i in Session.POWERUP_EVERY:
+			_eat_one(session)
+		picks.append([session.pickup.id, session.pickup_cell])
+	assert_eq(picks[0], picks[1])

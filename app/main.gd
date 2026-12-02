@@ -17,8 +17,11 @@ var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
 var food_node := MeshInstance3D.new()
+var pickup_node := MeshInstance3D.new()
+var sound := Sound.new()
 var score_label := Label.new()
 var message_label := Label.new()
+var powerup_label := Label.new()
 var _clock := 0.0
 
 
@@ -28,6 +31,12 @@ func _ready() -> void:
 	_draw_dragon()
 	food_node.mesh = meshes["food"]
 	add_child(food_node)
+	pickup_node.mesh = meshes["powerup"]
+	add_child(pickup_node)
+	add_child(sound)
+	sound.listen(session)
+	powerup_label.position = Vector2(16, 76)
+	add_child(powerup_label)
 	score_label.position = Vector2(16, 12)
 	add_child(score_label)
 	message_label.position = Vector2(16, 40)
@@ -50,8 +59,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	while _clock >= TICK_SECONDS:
-		_clock -= TICK_SECONDS
+	# The core decides how fast time runs (Gear Second); this only keeps the clock.
+	while _clock >= TICK_SECONDS * session.tick_scale():
+		_clock -= TICK_SECONDS * session.tick_scale()
 		session.tick()
 		_draw_dragon()
 		_draw_food()
@@ -62,10 +72,28 @@ func _process(delta: float) -> void:
 func _draw_food() -> void:
 	food_node.position = _center(session.food)
 	score_label.text = "Score: %d" % session.score
+	_draw_pickup()
+
+
+## The pickup is one shared mesh tinted per powerup, and the HUD lists what is running.
+func _draw_pickup() -> void:
+	pickup_node.visible = session.pickup != null
+	if session.pickup != null:
+		pickup_node.position = _center(session.pickup_cell)
+		var tint := StandardMaterial3D.new()
+		tint.albedo_color = session.pickup.color
+		tint.emission_enabled = true
+		tint.emission = session.pickup.color
+		pickup_node.material_override = tint
+	var lines: Array[String] = []
+	for entry in session.active:
+		lines.append("%s (%d)" % [entry.powerup.title, entry.left])
+	powerup_label.text = "\n".join(lines)
 
 
 func _restart() -> void:
 	session = Session.new(GRID, randi())  # a fresh seed, so the food differs each run
+	sound.listen(session)
 	_clock = 0.0
 	_draw_dragon()
 	_draw_food()
@@ -74,7 +102,9 @@ func _restart() -> void:
 
 func _draw_message() -> void:
 	if session.over:
-		message_label.text = "YOU CRASHED AND DIED... Score: %d\nPress Enter to restart" % session.score
+		message_label.text = (
+			"YOU CRASHED AND DIED... Score: %d\nPress Enter to restart" % session.score
+		)
 	elif not session.started:
 		message_label.text = "Press an arrow key to start"
 	else:

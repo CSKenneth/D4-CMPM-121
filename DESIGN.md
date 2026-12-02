@@ -30,13 +30,16 @@ already here from the starter; keep them accurate as you change things.
 | tick | one step of the rules; the dragon moves one cell | `Session.tick()`, `Dragon.tick()` |
 | tile kind | what a cell is made of, such as `floor` or `wall` | `Board.TILES`, `TILES` in `tools/build_art.py` |
 | piece | one model in the kit: head, straight, turn, tail | `Kit.Piece`, `PIECES` in `tools/build_art.py` |
-| _word_ | _meaning_ | _where_ |
+| powerup | a pickup that changes the rules for a while (a gear Luffy can reach) | `Powerup` in `core/powerup.gd`, classes in `core/powerups/` |
+| modifiers | the knobs a powerup may turn this tick: growth, score, speed, biting | `Modifiers` in `core/modifiers.gd` |
+| sfx | one sound effect, synthesized by code, named for the game event that plays it | `tools/build_sfx.py`, `sfx/`, `Sound.FILES` in `app/sound.gd` |
 | Fruit | The food that the player eats | `build_art.py`|
 | Growth | The rate at which a player grows | `dragon.gd`, `build_art.py` |
 
 ## Where things live
 
 The rudes live in core/, the drawing happens in app/, and events get from one to the other by gonig through main.gd
+
 
 ## Adding a tile kind
 
@@ -51,6 +54,8 @@ The rudes live in core/, the drawing happens in app/, and events get from one to
 Command - turn queue in dragon
 Flyweight - the shared meshes in main.gd
 Type Object - Board.TITLES as data rather than a class per tile
+Strategy - each powerup is a class behind one `apply(modifiers)` method
+Observer - `Session` signals drive the sounds and the HUD
 
 ## One idea we carried over
 

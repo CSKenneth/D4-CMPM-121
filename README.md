@@ -8,6 +8,7 @@ in `core/session.gd`.
 | --- | --- | --- |
 | Get the tools | `deno task setup` | Downloads pinned Godot 4.7.2 and only its web export template into `.tools/` |
 | Make the art | `deno task art` | Runs `tools/build_art.py` with Blender as a Python library (`bpy`), writes `art/dragon_kit.glb` and `art/dragon_kit.blend` |
+| Make the sounds | `deno task sfx` | Runs `tools/build_sfx.py` (standard library only), writes `sfx/*.wav` |
 | Make the art on an Intel Mac | `deno task art:lts` | Same script, Blender 4.5 LTS |
 | Check this computer | `deno task doctor` | Tries every step and prints a report to paste into Canvas |
 | See the kit in the game's lighting | `deno task kit` | Every piece in a row, plus a sample dragon bending through turns |
@@ -79,6 +80,10 @@ to the code's kit. The docstring at the top of `build_art.py` repeats these step
 - `core/kit.gd`: which piece (head, straight, turn, tail) goes in each cell and how far to rotate it.
 - `core/board.gd`: the tile vocabulary: which kind of tile is in each cell, and what each kind
   means to the rules (`Board.TILES`).
+- `core/powerup.gd`, `core/powerups.gd`, `core/powerups/`, `core/modifiers.gd`: the powerups
+  (Strategy). Each powerup edits a `Modifiers`; `Session` never asks which one is active.
+- `app/sound.gd`: listens to the session's signals and plays `sfx/*.wav`, which
+  `tools/build_sfx.py` synthesizes.
 - `app/main.gd`: the engine adapter. Keeps the clock, ticks the session, draws the dragon with four
   shared meshes, and follows it with the camera.
 - `app/stage.gd`: sky, sun, glow, fog, and one instanced mesh per tile kind.

@@ -4,7 +4,16 @@
 class_name Session
 extends RefCounted
 
+## What the app listens to. The core only emits; it never knows who hears (dependency
+## inversion), so sound, effects, and the HUD all hang off these.
+signal ate_fruit
+signal powerup_collected(powerup: Powerup)
+signal powerup_expired(powerup: Powerup)
+signal crashed
+
 const GROWTH := 2
+const POWERUP_EVERY := 3  # a powerup appears after every third fruit
+const NO_PICKUP := Vector2i(-1, -1)
 
 var board: Board
 var dragon: Dragon
@@ -13,6 +22,13 @@ var dragon: Dragon
 var food: Vector2i
 var score := 0
 var rng := RandomNumberGenerator.new()
+
+## powerups: one pickup on the board at a time, plus the ones currently running
+var catalog: Array = Powerups.all()  # a test (or a new mode) may swap this
+var pickup: Powerup = null
+var pickup_cell := NO_PICKUP
+var active: Array[Dictionary] = []  # {"powerup": Powerup, "left": ticks remaining}
+var fruits_eaten := 0
 
 ## start and end
 var started := false
@@ -32,22 +48,79 @@ func _init(grid_size: Vector2i, seed_value := 121) -> void:
 func tick() -> void:
 	if not started or over:
 		return
+	var mods := modifiers()
 	dragon.tick()
 	var head := dragon.body[0]
-	if board.is_solid(head) or dragon.body.slice(1).has(head):
+	if board.is_solid(head) or (mods.body_solid and dragon.body.slice(1).has(head)):
 		over = true
+		crashed.emit()
 		return
 	if head == food:
-		score += 1
-		dragon.grow(GROWTH)
+		score += mods.score_multiplier
+		fruits_eaten += 1
+		dragon.grow(GROWTH + mods.growth_bonus)
 		food = _free_cell()
+		if fruits_eaten % POWERUP_EVERY == 0 and pickup == null:
+			_spawn_pickup()
+		ate_fruit.emit()
+	_run_down()  # before collecting, so a new powerup gets its full duration
+	if pickup != null and head == pickup_cell:
+		_collect()
+
+
+## The combined effect of every active powerup, rebuilt each call so nothing goes stale.
+func modifiers() -> Modifiers:
+	var mods := Modifiers.new()
+	for entry in active:
+		entry.powerup.apply(mods)
+	return mods
+
+
+## How long the adapter should wait between ticks, as a multiple of its base interval.
+func tick_scale() -> float:
+	return modifiers().tick_scale
+
+
+func is_active(id: String) -> bool:
+	return active.any(func(entry): return entry.powerup.id == id)
+
+
+func _spawn_pickup() -> void:
+	pickup = catalog[rng.randi_range(0, catalog.size() - 1)].new()
+	pickup_cell = _free_cell()
+
+
+func _collect() -> void:
+	var taken := pickup
+	pickup = null
+	pickup_cell = NO_PICKUP
+	for entry in active:
+		if entry.powerup.id == taken.id:  # eating a second one refreshes the first
+			entry.left = taken.duration
+			powerup_collected.emit(taken)
+			return
+	active.append({"powerup": taken, "left": taken.duration})
+	powerup_collected.emit(taken)
+
+
+func _run_down() -> void:
+	for entry in active.duplicate():
+		entry.left -= 1
+		if entry.left <= 0:
+			active.erase(entry)
+			powerup_expired.emit(entry.powerup)
 
 
 #random cell that isn't under the dragon
 func _free_cell() -> Vector2i:
 	var open: Array[Vector2i] = []
 	for cell in board.tiles:
-		if not board.is_solid(cell) and not dragon.body.has(cell):
+		if (
+			not board.is_solid(cell)
+			and not dragon.body.has(cell)
+			and cell != food
+			and cell != pickup_cell
+		):
 			open.append(cell)
 	return open[rng.randi_range(0, open.size() - 1)]
 
