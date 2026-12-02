@@ -22,7 +22,14 @@ var sound := Sound.new()
 var score_label := Label.new()
 var message_label := Label.new()
 var powerup_label := Label.new()
+var limbs: Array[MeshInstance3D] = []
+var patches: Array[MeshInstance3D] = []
 var _clock := 0.0
+var _haki := StandardMaterial3D.new()
+var _cloud := StandardMaterial3D.new()
+var _rubber := StandardMaterial3D.new()
+var _limb_mesh := BoxMesh.new()
+var _patch_mesh := BoxMesh.new()
 
 
 func _ready() -> void:
@@ -45,6 +52,21 @@ func _ready() -> void:
 	_draw_food()
 	_draw_message()
 
+	_haki.albedo_color = Color(0.08, 0.04, 0.14, 0.65)
+	_haki.metallic = 0.6
+	_haki.roughness = 0.25
+	_haki.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	_cloud.albedo_color = Color("ffffff")
+	_cloud.roughness = 0.2
+	_cloud.emission_enabled = true
+	_cloud.emission = Color("fffbe8")
+	_cloud.emission_energy_multiplier = 0.5
+	_rubber.albedo_color = Color("ff7ab8")
+	_rubber.roughness = 0.2
+	_limb_mesh.size = Vector3(1.0, 0.14, 0.14)
+	_patch_mesh.size = Vector3(1.8, 0.06, 1.8)
+
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
@@ -66,6 +88,7 @@ func _process(delta: float) -> void:
 		_draw_dragon()
 		_draw_food()
 		_draw_message()
+	_squash_and_stretch()
 	_follow(delta)
 
 
@@ -125,6 +148,64 @@ func _follow(delta: float) -> void:
 	camera.look_at(camera.position - CAMERA_OFFSET)
 
 
+## Cartoon bounce: each segment squashes and stretches in a wave along the body.
+func _squash_and_stretch() -> void:
+	if not session.is_active("gear_fifth"):
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	for i in segments.size():
+		var bounce := 1.0 + 0.18 * sin(t * 14.0 + i * 0.7)
+		segments[i].scale = Vector3(2.0 - bounce, bounce, 1.0)
+
+
+## Only straight pieces grow limbs, and only one in every six, so the turns stay clean.
+func _has_limbs(placed: Array, i: int) -> bool:
+	return Kit.Piece.keys()[placed[i][0]] == "STRAIGHT" and i % 6 == 2
+
+
+## Two arms stick out sideways from each limbed segment while Gear Fifth runs.
+func _draw_limbs(placed: Array) -> void:
+	var body := session.dragon.body
+	var used := 0
+	if session.is_active("gear_fifth"):
+		for i in body.size():
+			if not _has_limbs(placed, i):
+				continue
+			var r: float = placed[i][1] * PI / 2
+			var side := Vector3(cos(r), 0, -sin(r))
+			for direction in [1, -1]:
+				if used == limbs.size():
+					var limb := MeshInstance3D.new()
+					limb.mesh = _limb_mesh
+					limb.material_override = _cloud
+					add_child(limb)
+					limbs.append(limb)
+				var at: Vector3 = _center(body[i]) + side * (0.5 * direction)
+				limbs[used].position = at + Vector3(0, 0.35, 0)
+				limbs[used].rotation.y = r
+				used += 1
+	for j in limbs.size():
+		limbs[j].visible = j < used
+
+
+## A pink rubber pad under every body cell. It moves with the body, so a cell stops
+## being rubber the moment the dragon leaves it.
+func _draw_rubber() -> void:
+	var on := session.is_active("gear_fifth")
+	var body := session.dragon.body
+	while on and patches.size() < body.size():
+		var patch := MeshInstance3D.new()
+		patch.mesh = _patch_mesh
+		patch.material_override = _rubber
+		add_child(patch)
+		patches.append(patch)
+	for i in patches.size():
+		var shown := on and i < body.size()
+		patches[i].visible = shown
+		if shown:
+			patches[i].position = _center(body[i]) + Vector3(0, 0.03, 0)
+
+
 func _draw_dragon() -> void:
 	var body := session.dragon.body
 	while segments.size() < body.size():
@@ -141,7 +222,14 @@ func _draw_dragon() -> void:
 		segment.mesh = meshes[Kit.Piece.keys()[placed[i][0]].to_lower()]
 		segment.position = _center(cell)
 		segment.rotation.y = placed[i][1] * PI / 2
-		segment.scale = Vector3(2, 1, 1) if session.is_active("gear_third") else Vector3.ONE
+		var wide := session.is_active("gear_third") or session.is_active("gear_fourth")
+		segment.scale = Vector3(2, 1, 1) if wide else Vector3.ONE
+		segment.material_overlay = _haki if session.is_active("gear_fourth") else null
+		var white := session.is_active("gear_fifth") and i > 0
+		segment.material_override = _cloud if white else null
+
+	_draw_limbs(placed)
+	_draw_rubber()
 
 
 func _center(cell: Vector2i) -> Vector3:

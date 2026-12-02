@@ -49,12 +49,16 @@ func tick() -> void:
 	if not started or over:
 		return
 	var mods := modifiers()
+	if mods.wall_bounce:
+		_bounce_off_wall()
 	dragon.tick()
 	var head := dragon.body[0]
 	if board.is_solid(head) or (mods.body_solid and dragon.body.slice(1).has(head)):
 		over = true
 		crashed.emit()
 		return
+	if mods.magnet_range > 0.0:
+		_attract(head, mods.magnet_range)
 	if head == food:
 		score += mods.score_multiplier
 		fruits_eaten += 1
@@ -109,6 +113,42 @@ func _run_down() -> void:
 		if entry.left <= 0:
 			active.erase(entry)
 			powerup_expired.emit(entry.powerup)
+
+
+## Gear Fourth: if the next step would hit a wall, turn to a free side instead. With no
+## free side (a corner, or a tight coil) it does nothing, so the run still ends fairly.
+func _bounce_off_wall() -> void:
+	var head := dragon.body[0]
+	var ahead := dragon.next_heading()
+	if not board.is_solid(head + ahead):
+		return
+	var sides: Array[Vector2i] = [Vector2i(ahead.y, -ahead.x), Vector2i(-ahead.y, ahead.x)]
+	for side in sides:
+		var cell := head + side
+		if not board.is_solid(cell) and not dragon.body.has(cell):
+			dragon.bounce(side)
+			return
+
+
+## Gear Fifth: food and pickups within reach slide one cell toward the head each tick.
+func _attract(head: Vector2i, reach: float) -> void:
+	if (food - head).length() <= reach:
+		food = _pull_toward(food, head, pickup_cell)
+	if pickup != null and (pickup_cell - head).length() <= reach:
+		pickup_cell = _pull_toward(pickup_cell, head, food)
+
+
+## One step from cell toward the head along the longer gap. It stops short of walls, the
+## body, and the other item, so nothing ever ends up somewhere it could not spawn.
+func _pull_toward(cell: Vector2i, head: Vector2i, other: Vector2i) -> Vector2i:
+	var gap := head - cell
+	var step := Vector2i(signi(gap.x), 0)
+	if absi(gap.y) > absi(gap.x):
+		step = Vector2i(0, signi(gap.y))
+	var next := cell + step
+	if next != head and (board.is_solid(next) or dragon.body.has(next) or next == other):
+		return cell
+	return next
 
 
 #random cell that isn't under the dragon

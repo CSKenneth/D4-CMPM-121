@@ -7,4 +7,4 @@ extends RefCounted
 ## Every powerup class the game can drop. (A function, not a const: GDScript does not
 ## treat class names as constant expressions.)
 static func all() -> Array:
-	return [GearSecond, RubberBody, GearThird]
+	return [GearSecond, RubberBody, GearThird, GearFourth, GearFifth]

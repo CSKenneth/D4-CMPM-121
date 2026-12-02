@@ -28,6 +28,17 @@ func turn(direction: Vector2i) -> void:
 	_turns.append(direction)
 
 
+## The direction the next tick will move: the next queued turn, or the current heading.
+func next_heading() -> Vector2i:
+	return heading if _turns.is_empty() else _turns[0]
+
+
+## Face a new way and drop queued turns, as if a wall had pushed the dragon aside.
+func bounce(direction: Vector2i) -> void:
+	_turns.clear()
+	heading = direction
+
+
 ## Advance one cell, taking the next queued turn first. Wrapping around the grid is a
 ## placeholder: once Session ends the run at solid tiles, the dragon never reaches an edge.
 func tick() -> void:

@@ -144,8 +144,78 @@ func test_gear_third_grows_four_extra_per_fruit_at_normal_speed() -> void:
 	GearThird.new().apply(modifiers)
 	assert_eq(modifiers.growth_bonus, 4)
 	assert_almost_eq(modifiers.tick_scale, 1.0)
-	assert_true(modifiers.body_solid)  # the wide body is only for show
+	assert_true(modifiers.body_solid)
 	var session := _session_with(GearThird.new())
-	session.tick()  # the head lands on the pickup
+	session.tick()
 	assert_true(session.is_active("gear_third"))
 	assert_almost_eq(session.tick_scale(), 1.0)
+
+
+func test_gear_fourth_is_faster_and_bounces_off_walls() -> void:
+	var modifiers := Modifiers.new()
+	GearFourth.new().apply(modifiers)
+	assert_true(modifiers.tick_scale < 1.0)
+	assert_true(modifiers.wall_bounce)
+	assert_true(modifiers.body_solid)
+
+
+func test_gear_fourth_bounces_off_a_wall_instead_of_ending_the_run() -> void:
+	var session := _session_with(GearFourth.new(), Vector2i(10, 10))
+	for i in 3:
+		session.tick()  # (6, 5) takes the pickup, then (7, 5), then (8, 5)
+	session.tick()  # the next cell, (9, 5), is wall
+	assert_true(not session.over)
+	assert_true(session.dragon.heading != Vector2i.RIGHT)
+	assert_true(not session.board.is_solid(session.dragon.body[0]))
+
+
+func test_without_gear_fourth_the_same_wall_ends_the_run() -> void:
+	# The control for the test above: proves that test could fail.
+	var session := Session.new(Vector2i(10, 10))
+	session.start()
+	for i in 4:
+		session.tick()
+	assert_true(session.over)
+
+
+func test_gear_fifth_is_one_and_a_half_times_faster_than_gear_second() -> void:
+	var second := Modifiers.new()
+	GearSecond.new().apply(second)
+	var fifth := Modifiers.new()
+	GearFifth.new().apply(fifth)
+	assert_almost_eq(second.tick_scale / fifth.tick_scale, 1.5)
+	assert_eq(fifth.growth_bonus, 1)
+	assert_true(fifth.wall_bounce)
+	assert_true(not fifth.body_solid)
+
+
+func test_gear_fifth_bounces_off_a_wall_instead_of_ending_the_run() -> void:
+	var session := _session_with(GearFifth.new(), Vector2i(10, 10))
+	for i in 4:
+		session.tick()  # takes the pickup, then runs at the wall at x = 9
+	assert_true(not session.over)
+
+
+func test_gear_fifth_pulls_nearby_food_one_cell_toward_the_head() -> void:
+	var session := _session_with(GearFifth.new(), Vector2i(60, 30))
+	session.tick()  # takes the pickup; the head is now at (31, 15)
+	session.food = Vector2i(40, 15)  # inside the range of 12
+	session.tick()  # the head moves to (32, 15) and the food slides to (39, 15)
+	assert_eq(session.food, Vector2i(39, 15))
+
+
+func test_gear_fifth_leaves_far_food_alone() -> void:
+	var session := _session_with(GearFifth.new(), Vector2i(60, 30))
+	session.tick()
+	session.food = Vector2i(50, 15)  # more than 12 cells away
+	session.tick()
+	assert_eq(session.food, Vector2i(50, 15))
+
+
+func test_gear_fifth_pulls_a_nearby_pickup_toward_the_head() -> void:
+	var session := _session_with(GearFifth.new(), Vector2i(60, 30))
+	session.tick()  # takes the first pickup; Gear Fifth is now running
+	session.pickup = GearSecond.new()
+	session.pickup_cell = Vector2i(40, 15)
+	session.tick()
+	assert_eq(session.pickup_cell, Vector2i(39, 15))
