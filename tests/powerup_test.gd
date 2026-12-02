@@ -137,3 +137,15 @@ func test_same_seed_same_powerups() -> void:
 			_eat_one(session)
 		picks.append([session.pickup.id, session.pickup_cell])
 	assert_eq(picks[0], picks[1])
+
+
+func test_gear_third_grows_four_extra_per_fruit_at_normal_speed() -> void:
+	var modifiers := Modifiers.new()
+	GearThird.new().apply(modifiers)
+	assert_eq(modifiers.growth_bonus, 4)
+	assert_almost_eq(modifiers.tick_scale, 1.0)
+	assert_true(modifiers.body_solid)  # the wide body is only for show
+	var session := _session_with(GearThird.new())
+	session.tick()  # the head lands on the pickup
+	assert_true(session.is_active("gear_third"))
+	assert_almost_eq(session.tick_scale(), 1.0)

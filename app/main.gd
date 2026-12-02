@@ -141,6 +141,7 @@ func _draw_dragon() -> void:
 		segment.mesh = meshes[Kit.Piece.keys()[placed[i][0]].to_lower()]
 		segment.position = _center(cell)
 		segment.rotation.y = placed[i][1] * PI / 2
+		segment.scale = Vector3(2, 1, 1) if session.is_active("gear_third") else Vector3.ONE
 
 
 func _center(cell: Vector2i) -> Vector3:
