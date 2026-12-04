@@ -24,6 +24,8 @@ var message_label := Label.new()
 var powerup_label := Label.new()
 var limbs: Array[MeshInstance3D] = []
 var patches: Array[MeshInstance3D] = []
+var food_arrow := Polygon2D.new()
+var pickup_arrow := Polygon2D.new()
 var _clock := 0.0
 var _haki := StandardMaterial3D.new()
 var _cloud := StandardMaterial3D.new()
@@ -67,6 +69,11 @@ func _ready() -> void:
 	_limb_mesh.size = Vector3(1.0, 0.14, 0.14)
 	_patch_mesh.size = Vector3(1.8, 0.06, 1.8)
 
+	for arrow in [food_arrow, pickup_arrow]:
+		arrow.polygon = PackedVector2Array([Vector2(18, 0), Vector2(-12, -13), Vector2(-12, 13)])
+		arrow.visible = false
+		add_child(arrow)
+
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
@@ -90,6 +97,38 @@ func _process(delta: float) -> void:
 		_draw_message()
 	_squash_and_stretch()
 	_follow(delta)
+	_update_arrows()
+
+
+## One arrow for the fruit and one for the pickup, each shown only while its target is offscreen
+func _update_arrows() -> void:
+	_point_at(food_arrow, session.food, Color("b36bff"))
+	if session.pickup != null:
+		_point_at(pickup_arrow, session.pickup_cell, session.pickup.color)
+	else:
+		pickup_arrow.visible = false
+
+
+## Park an arrow on the screen edge, pointing from the head toward a cell that is off-screen.
+func _point_at(arrow: Polygon2D, cell: Vector2i, tint: Color) -> void:
+	var world := _center(cell)
+	var view := get_viewport().get_visible_rect().size
+	var margin := 40.0
+	var spot := camera.unproject_position(world)
+	var seen := (
+		not camera.is_position_behind(world)
+		and Rect2(Vector2.ZERO, view).grow(-margin).has_point(spot)
+	)
+	arrow.visible = not seen
+	if seen:
+		return
+	var head := _center(session.dragon.body[0])
+	var dir := Vector2(world.x - head.x, world.z - head.z).normalized()
+	var half := view / 2.0 - Vector2(margin, margin)
+	var reach := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+	arrow.position = view / 2.0 + dir * reach
+	arrow.rotation = dir.angle()
+	arrow.color = tint
 
 
 func _draw_food() -> void:
