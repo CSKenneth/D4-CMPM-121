@@ -11,6 +11,12 @@ const DIRECTIONS := {
 	"ui_left": Vector2i.LEFT,
 	"ui_right": Vector2i.RIGHT,
 }
+const WASD := {
+	KEY_W: Vector2i.UP,
+	KEY_S: Vector2i.DOWN,
+	KEY_A: Vector2i.LEFT,
+	KEY_D: Vector2i.RIGHT,
+}
 
 var session := Session.new(GRID)
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
@@ -84,6 +90,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	for action in DIRECTIONS:
 		if event.is_action_pressed(action):
 			session.steer(DIRECTIONS[action])
+	if event is InputEventKey and event.pressed and not event.echo:
+		if WASD.has(event.physical_keycode):
+			session.steer(WASD[event.physical_keycode])
 
 
 func _process(delta: float) -> void:
